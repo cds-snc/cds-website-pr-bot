@@ -1,4 +1,5 @@
 const buildFileName = require("../utils/buildFileName");
+const { singleQuote, plainOrQuoted, foldLines } = require("../utils/yamlScalar");
 
 var getBlogPostsFromGCArticles = async function (lang) {
   let page = 1;
@@ -38,15 +39,17 @@ var getBlogPostsFromGCArticles = async function (lang) {
       let out = "";
       out += "---\n";
       out += "layout: blog\n";
-      out += "title: '" + replacedTitle + "'\n";
+      out += "title: " + singleQuote(replacedTitle) + "\n";
       out += "description: >-\n";
-      out += "  " + post.markdown.excerpt.rendered + "\n";
-      out += "author: '" + post.meta.gc_author_name + "'\n";
-      out += "date: '" + post.date + "'\n";
+      out += "  " + foldLines(post.markdown.excerpt.rendered) + "\n";
+      out += "author: " + singleQuote(post.meta.gc_author_name) + "\n";
+      out += "date: " + singleQuote(post.date) + "\n";
       if (post._embedded["wp:featuredmedia"]) {
-        out += `image: ${post._embedded["wp:featuredmedia"][0].media_details.sizes.full.source_url}\n`;
-        out += `image-alt: ${post._embedded["wp:featuredmedia"][0].alt_text}\n`;
-        out += `thumb: ${post._embedded["wp:featuredmedia"][0].media_details.sizes.full.source_url}\n`;
+        const media = post._embedded["wp:featuredmedia"][0];
+        const imageUrl = plainOrQuoted(media.media_details.sizes.full.source_url);
+        out += `image: ${imageUrl}\n`;
+        out += `image-alt: ${plainOrQuoted(media.alt_text)}\n`;
+        out += `thumb: ${imageUrl}\n`;
       }
       if (category) {
         category.forEach((group) => {
@@ -58,7 +61,7 @@ var getBlogPostsFromGCArticles = async function (lang) {
         categoryNames = [""];
       }
       out += "tags: " + JSON.stringify(categoryNames) + "\n";
-      out += "translationKey: " + post.slug + "\n";
+      out += "translationKey: " + plainOrQuoted(post.slug) + "\n";
       out += "---\n";
 
       // Convert any body image URLS to Cloudfront
