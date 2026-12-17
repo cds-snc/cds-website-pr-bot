@@ -10,7 +10,8 @@
   "license": "ISC",
   "dependencies": {
     "@actions/github": "^6.0.1",
-    "js-base64": "^3.6.0"
+    "js-base64": "^3.6.0",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@vercel/ncc": "^0.38.1",

@@ -1,4 +1,5 @@
 const buildFileName = require("../utils/buildFileName");
+const { buildFrontMatter, oneLine } = require("../utils/buildFrontMatter");
 
 var getBlogPostsFromGCArticles = async function (lang) {
   let page = 1;
@@ -35,18 +36,19 @@ var getBlogPostsFromGCArticles = async function (lang) {
       let replacedTitle = post.title.rendered.replace(/&#8217;/g, "’");
       let category = post._embedded["wp:term"];
       let categoryNames = [];
-      let out = "";
-      out += "---\n";
-      out += "layout: blog\n";
-      out += "title: '" + replacedTitle + "'\n";
-      out += "description: >-\n";
-      out += "  " + post.markdown.excerpt.rendered + "\n";
-      out += "author: '" + post.meta.gc_author_name + "'\n";
-      out += "date: '" + post.date + "'\n";
-      if (post._embedded["wp:featuredmedia"]) {
-        out += `image: ${post._embedded["wp:featuredmedia"][0].media_details.sizes.full.source_url}\n`;
-        out += `image-alt: ${post._embedded["wp:featuredmedia"][0].alt_text}\n`;
-        out += `thumb: ${post._embedded["wp:featuredmedia"][0].media_details.sizes.full.source_url}\n`;
+      const frontMatter = {
+        layout: "blog",
+        title: oneLine(replacedTitle),
+        description: oneLine(post.markdown.excerpt.rendered),
+        author: oneLine(post.meta.gc_author_name),
+        date: oneLine(post.date),
+      };
+      const media = post._embedded["wp:featuredmedia"];
+      if (media) {
+        const imageUrl = oneLine(media[0].media_details.sizes.full.source_url);
+        frontMatter.image = imageUrl;
+        frontMatter["image-alt"] = oneLine(media[0].alt_text);
+        frontMatter.thumb = imageUrl;
       }
       if (category) {
         category.forEach((group) => {
@@ -57,13 +59,12 @@ var getBlogPostsFromGCArticles = async function (lang) {
       } else {
         categoryNames = [""];
       }
-      out += "tags: " + JSON.stringify(categoryNames) + "\n";
-      out += "translationKey: " + post.slug + "\n";
-      out += "---\n";
+      frontMatter.tags = categoryNames.map(oneLine);
+      frontMatter.translationKey = oneLine(post.slug);
 
       // Convert any body image URLS to Cloudfront
 
-      out += post.content.rendered + "\n";
+      const out = buildFrontMatter(frontMatter) + post.content.rendered + "\n";
 
       let slug = buildFileName(replacedTitle);
 

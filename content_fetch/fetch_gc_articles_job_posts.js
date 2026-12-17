@@ -1,4 +1,5 @@
 const buildFileName = require("../utils/buildFileName");
+const { buildFrontMatter, oneLine } = require("../utils/buildFrontMatter");
 
 var getJobPostsFromGCArticles = async function (lang) {
     let url = lang == "en" ? process.env.GC_ARTICLES_ENDPOINT_EN + "job?markdown=true&_embed" : process.env.GC_ARTICLES_ENDPOINT_FR + "job?markdown=true&_embed"
@@ -9,18 +10,15 @@ var getJobPostsFromGCArticles = async function (lang) {
             let files = [];
             for (p in data) {
                 let post = data[p]
-                let out = "";
-                out += "---\n";
-                out += "layout: job-posting\n";
-                out += "type: section\n";
-                out += "title: '" + post.title.rendered + "'\n";
-                out += "description: >-\n";
-                out += "  " + post.excerpt.rendered + "\n";
-                out += "archived: " + post.meta.gc_job_archived + "\n";
-                out += "translationKey: " + post.slug + "\n";
-                out += "leverId: " + post.meta.gc_lever_id + "\n";
-                out += "---\n\n";
-                out += post.content.rendered + "\n";
+                const out = buildFrontMatter({
+                    layout: "job-posting",
+                    type: "section",
+                    title: oneLine(post.title.rendered),
+                    description: oneLine(post.excerpt.rendered),
+                    archived: post.meta.gc_job_archived === true,
+                    translationKey: oneLine(post.slug),
+                    leverId: oneLine(post.meta.gc_lever_id),
+                }) + "\n" + post.content.rendered + "\n";
         
                 let slug = buildFileName(post.title.rendered + `- ${post.meta.gc_lever_id}`);
                 
