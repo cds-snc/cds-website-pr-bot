@@ -10,15 +10,15 @@ var getJobPostsFromGCArticles = async function (lang) {
             let files = [];
             for (p in data) {
                 let post = data[p]
-                const out = buildFrontMatter({
-                    layout: "job-posting",
-                    type: "section",
-                    title: oneLine(post.title.rendered),
-                    description: oneLine(post.excerpt.rendered),
-                    archived: post.meta.gc_job_archived === true,
-                    translationKey: oneLine(post.slug),
-                    leverId: oneLine(post.meta.gc_lever_id),
-                }) + "\n" + post.content.rendered + "\n";
+                const out = buildFrontMatter([
+                    ["layout", "job-posting"],
+                    ["type", "section"],
+                    ["title", oneLine(post.title.rendered), "QUOTE_SINGLE"],
+                    ["description", oneLine(post.excerpt.rendered).trimStart(), "BLOCK_FOLDED"],
+                    ["archived", post.meta.gc_job_archived === true],
+                    ["translationKey", oneLine(post.slug)],
+                    ["leverId", oneLine(post.meta.gc_lever_id)],
+                ]) + "\n" + post.content.rendered + "\n";
         
                 let slug = buildFileName(post.title.rendered + `- ${post.meta.gc_lever_id}`);
                 

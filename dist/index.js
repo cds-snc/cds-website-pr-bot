@@ -42,21 +42,23 @@ var getBlogPostsFromGCArticles = async function (lang) {
       let replacedTitle = post.title.rendered.replace(/&#8217;/g, "’");
       let category = post._embedded["wp:term"];
       let categoryNames = [];
-      const frontMatter = {
-        layout: "blog",
-        title: oneLine(replacedTitle),
-        description: oneLine(post.markdown.excerpt.rendered),
-        author: oneLine(post.meta.gc_author_name),
-        date: oneLine(post.date),
-      };
+      const fields = [
+        ["layout", "blog"],
+        ["title", oneLine(replacedTitle), "QUOTE_SINGLE"],
+        ["description", oneLine(post.markdown.excerpt.rendered).trimStart(), "BLOCK_FOLDED"],
+        ["author", oneLine(post.meta.gc_author_name), "QUOTE_SINGLE"],
+        ["date", oneLine(post.date), "QUOTE_SINGLE"],
+      ];
       const featuredMedia = post._embedded["wp:featuredmedia"]?.[0];
       const imageUrl =
         featuredMedia?.media_details?.sizes?.full?.source_url ??
         featuredMedia?.source_url;
       if (imageUrl) {
-        frontMatter.image = oneLine(imageUrl);
-        frontMatter["image-alt"] = oneLine(featuredMedia.alt_text);
-        frontMatter.thumb = oneLine(imageUrl);
+        fields.push(
+          ["image", oneLine(imageUrl)],
+          ["image-alt", featuredMedia.alt_text ? oneLine(featuredMedia.alt_text) : null],
+          ["thumb", oneLine(imageUrl)],
+        );
       }
       if (category) {
         category.forEach((group) => {
@@ -67,12 +69,14 @@ var getBlogPostsFromGCArticles = async function (lang) {
       } else {
         categoryNames = [""];
       }
-      frontMatter.tags = categoryNames.map(oneLine);
-      frontMatter.translationKey = oneLine(post.slug);
+      fields.push(
+        ["tags", categoryNames.map(oneLine), "JSON"],
+        ["translationKey", oneLine(post.slug)],
+      );
 
       // Convert any body image URLS to Cloudfront
 
-      const out = buildFrontMatter(frontMatter) + post.content.rendered + "\n";
+      const out = buildFrontMatter(fields) + post.content.rendered + "\n";
 
       let slug = buildFileName(replacedTitle);
 
@@ -103,15 +107,15 @@ var getJobPostsFromGCArticles = async function (lang) {
             let files = [];
             for (p in data) {
                 let post = data[p]
-                const out = buildFrontMatter({
-                    layout: "job-posting",
-                    type: "section",
-                    title: oneLine(post.title.rendered),
-                    description: oneLine(post.excerpt.rendered),
-                    archived: post.meta.gc_job_archived === true,
-                    translationKey: oneLine(post.slug),
-                    leverId: oneLine(post.meta.gc_lever_id),
-                }) + "\n" + post.content.rendered + "\n";
+                const out = buildFrontMatter([
+                    ["layout", "job-posting"],
+                    ["type", "section"],
+                    ["title", oneLine(post.title.rendered), "QUOTE_SINGLE"],
+                    ["description", oneLine(post.excerpt.rendered).trimStart(), "BLOCK_FOLDED"],
+                    ["archived", post.meta.gc_job_archived === true],
+                    ["translationKey", oneLine(post.slug)],
+                    ["leverId", oneLine(post.meta.gc_lever_id)],
+                ]) + "\n" + post.content.rendered + "\n";
         
                 let slug = buildFileName(post.title.rendered + `- ${post.meta.gc_lever_id}`);
                 
@@ -28082,18 +28086,23 @@ module.exports = buildFileName;
 const YAML = __nccwpck_require__(4083);
 
 const oneLine = (value) =>
-  String(value ?? "")
-    .replace(/[\r\n\u0085\u2028\u2029]+/g, " ")
-    .trim();
+  String(value ?? "").replace(/[\r\n\u0085\u2028\u2029]+/g, " ");
 
-const buildFrontMatter = (data) =>
-  "---\n" +
-  YAML.stringify(data, {
-    defaultStringType: "QUOTE_SINGLE",
-    defaultKeyType: "PLAIN",
-    lineWidth: 0,
-  }) +
-  "---\n";
+// Each field is [key, value, style]. Serializing fields one at a time keeps the
+// style the website's existing files use, so unchanged content produces no diff.
+// style: a yaml scalar type, "JSON" (JSON is valid YAML), or omitted for plain.
+const serializeField = ([key, value, style]) => {
+  if (style === "JSON") return `${key}: ${JSON.stringify(value)}\n`;
+  // YAML 1.1 quotes values like yes/on/~ so Hugo doesn't read them as booleans or null.
+  const doc = new YAML.Document({}, { version: "1.1" });
+  const node = doc.createNode(value);
+  if (style) node.type = style;
+  doc.set(key, node);
+  return doc.toString({ lineWidth: 0, nullStr: "" });
+};
+
+const buildFrontMatter = (fields) =>
+  "---\n" + fields.map(serializeField).join("") + "---\n";
 
 module.exports = { buildFrontMatter, oneLine };
 

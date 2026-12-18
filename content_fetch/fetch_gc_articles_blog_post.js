@@ -36,21 +36,23 @@ var getBlogPostsFromGCArticles = async function (lang) {
       let replacedTitle = post.title.rendered.replace(/&#8217;/g, "’");
       let category = post._embedded["wp:term"];
       let categoryNames = [];
-      const frontMatter = {
-        layout: "blog",
-        title: oneLine(replacedTitle),
-        description: oneLine(post.markdown.excerpt.rendered),
-        author: oneLine(post.meta.gc_author_name),
-        date: oneLine(post.date),
-      };
+      const fields = [
+        ["layout", "blog"],
+        ["title", oneLine(replacedTitle), "QUOTE_SINGLE"],
+        ["description", oneLine(post.markdown.excerpt.rendered).trimStart(), "BLOCK_FOLDED"],
+        ["author", oneLine(post.meta.gc_author_name), "QUOTE_SINGLE"],
+        ["date", oneLine(post.date), "QUOTE_SINGLE"],
+      ];
       const featuredMedia = post._embedded["wp:featuredmedia"]?.[0];
       const imageUrl =
         featuredMedia?.media_details?.sizes?.full?.source_url ??
         featuredMedia?.source_url;
       if (imageUrl) {
-        frontMatter.image = oneLine(imageUrl);
-        frontMatter["image-alt"] = oneLine(featuredMedia.alt_text);
-        frontMatter.thumb = oneLine(imageUrl);
+        fields.push(
+          ["image", oneLine(imageUrl)],
+          ["image-alt", featuredMedia.alt_text ? oneLine(featuredMedia.alt_text) : null],
+          ["thumb", oneLine(imageUrl)],
+        );
       }
       if (category) {
         category.forEach((group) => {
@@ -61,12 +63,14 @@ var getBlogPostsFromGCArticles = async function (lang) {
       } else {
         categoryNames = [""];
       }
-      frontMatter.tags = categoryNames.map(oneLine);
-      frontMatter.translationKey = oneLine(post.slug);
+      fields.push(
+        ["tags", categoryNames.map(oneLine), "JSON"],
+        ["translationKey", oneLine(post.slug)],
+      );
 
       // Convert any body image URLS to Cloudfront
 
-      const out = buildFrontMatter(frontMatter) + post.content.rendered + "\n";
+      const out = buildFrontMatter(fields) + post.content.rendered + "\n";
 
       let slug = buildFileName(replacedTitle);
 
