@@ -1,4 +1,5 @@
 const buildFileName = require("../utils/buildFileName");
+const { buildFrontMatter, oneLine } = require("../utils/buildFrontMatter");
 
 var getBlogPostsFromGCArticles = async function (lang) {
   let page = 1;
@@ -35,22 +36,23 @@ var getBlogPostsFromGCArticles = async function (lang) {
       let replacedTitle = post.title.rendered.replace(/&#8217;/g, "’");
       let category = post._embedded["wp:term"];
       let categoryNames = [];
-      let out = "";
-      out += "---\n";
-      out += "layout: blog\n";
-      out += "title: '" + replacedTitle + "'\n";
-      out += "description: >-\n";
-      out += "  " + post.markdown.excerpt.rendered + "\n";
-      out += "author: '" + post.meta.gc_author_name + "'\n";
-      out += "date: '" + post.date + "'\n";
+      const fields = [
+        ["layout", "blog"],
+        ["title", oneLine(replacedTitle), "QUOTE_SINGLE"],
+        ["description", oneLine(post.markdown.excerpt.rendered).trimStart(), "BLOCK_FOLDED"],
+        ["author", oneLine(post.meta.gc_author_name), "QUOTE_SINGLE"],
+        ["date", oneLine(post.date), "QUOTE_SINGLE"],
+      ];
       const featuredMedia = post._embedded["wp:featuredmedia"]?.[0];
       const imageUrl =
         featuredMedia?.media_details?.sizes?.full?.source_url ??
         featuredMedia?.source_url;
       if (imageUrl) {
-        out += `image: ${imageUrl}\n`;
-        out += `image-alt: ${featuredMedia.alt_text}\n`;
-        out += `thumb: ${imageUrl}\n`;
+        fields.push(
+          ["image", oneLine(imageUrl)],
+          ["image-alt", featuredMedia.alt_text ? oneLine(featuredMedia.alt_text) : null],
+          ["thumb", oneLine(imageUrl)],
+        );
       }
       if (category) {
         category.forEach((group) => {
@@ -61,13 +63,14 @@ var getBlogPostsFromGCArticles = async function (lang) {
       } else {
         categoryNames = [""];
       }
-      out += "tags: " + JSON.stringify(categoryNames) + "\n";
-      out += "translationKey: " + post.slug + "\n";
-      out += "---\n";
+      fields.push(
+        ["tags", categoryNames.map(oneLine), "JSON"],
+        ["translationKey", oneLine(post.slug)],
+      );
 
       // Convert any body image URLS to Cloudfront
 
-      out += post.content.rendered + "\n";
+      const out = buildFrontMatter(fields) + post.content.rendered + "\n";
 
       let slug = buildFileName(replacedTitle);
 
