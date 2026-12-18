@@ -43,12 +43,14 @@ var getBlogPostsFromGCArticles = async function (lang) {
         author: oneLine(post.meta.gc_author_name),
         date: oneLine(post.date),
       };
-      const media = post._embedded["wp:featuredmedia"];
-      if (media) {
-        const imageUrl = oneLine(media[0].media_details.sizes.full.source_url);
-        frontMatter.image = imageUrl;
-        frontMatter["image-alt"] = oneLine(media[0].alt_text);
-        frontMatter.thumb = imageUrl;
+      const featuredMedia = post._embedded["wp:featuredmedia"]?.[0];
+      const imageUrl =
+        featuredMedia?.media_details?.sizes?.full?.source_url ??
+        featuredMedia?.source_url;
+      if (imageUrl) {
+        frontMatter.image = oneLine(imageUrl);
+        frontMatter["image-alt"] = oneLine(featuredMedia.alt_text);
+        frontMatter.thumb = oneLine(imageUrl);
       }
       if (category) {
         category.forEach((group) => {
